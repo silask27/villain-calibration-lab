@@ -1,0 +1,17 @@
+Add this file to your project:
+
+- scripts/build_cycle_summary.py
+
+What it does:
+- gathers the key files from one cycle into data/cycle_summaries/<cycle_id>/
+- creates one markdown summary file you can share directly
+- copies the supporting CSVs behind that summary
+- builds a zip bundle for easy sharing/review
+
+Typical command:
+python3 scripts/build_cycle_summary.py --cycle-id cycle_1
+
+Run it after:
+- compare_oof_versions.py
+- run_benchmark_quiz_all_versions.py
+- analyze_benchmark_run.py

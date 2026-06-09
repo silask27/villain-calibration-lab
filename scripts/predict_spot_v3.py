@@ -1,0 +1,131 @@
+from __future__ import annotations
+
+from pathlib import Path
+import argparse
+import sys
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from lab.db import CalibrationDB
+from lab.features import derive_predictors, flatten_predictors_for_model
+from lab.generator import CalibrationSpotGenerator
+from lab.model_inference_v3 import predict_for_spot_v3
+from lab.repository import CalibrationRepository
+from lab.ui import format_spot_for_cli
+
+
+def _load_latest_spot(repo: CalibrationRepository, db: CalibrationDB):
+    with db.connect() as conn:
+        row = conn.execute("SELECT spot_id FROM spots ORDER BY created_at DESC LIMIT 1").fetchone()
+    if row is None:
+        raise SystemExit("No spots found in the database.")
+    spot = repo.get_spot(str(row["spot_id"]))
+    if spot is None:
+        raise SystemExit("Could not load latest spot.")
+    return spot
+
+
+def _fmt(value: object, digits: int = 4) -> str:
+    if value is None:
+        return "NA"
+    try:
+        return f"{float(value):.{digits}f}"
+    except Exception:
+        return str(value)
+
+
+def _selected_feature_keys_for_node(node: str) -> list[str]:
+    common = [
+        "villain_type",
+        "scenario_id",
+        "street",
+        "current_aggressor",
+        "previous_action_summary",
+        "hand_subgroup",
+        "hand_equity",
+        "opponent_perceived_strength",
+        "board_high_card_bucket",
+        "vulnerability_score",
+    ]
+    if node == "open_action":
+        return common + ["open_action_type", "pot_size", "effective_stack_size", "spr"]
+    return common + [
+        "pot_size",
+        "effective_stack_size",
+        "spr",
+        "facing_size_raw",
+        "facing_size_pct_pot",
+        "facing_size_pct_stack",
+        "hero_prev_street_last_action_type",
+        "previous_street_villain_last_action",
+    ]
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--spot-id", type=str, default=None)
+    parser.add_argument("--generate", action="store_true")
+    parser.add_argument("--villain-type", type=str, default=None)
+    parser.add_argument("--street", type=str, default=None)
+    parser.add_argument("--node", type=str, default=None)
+    parser.add_argument("--scenario-id", type=str, default=None)
+    parser.add_argument("--seed", type=int, default=42)
+    args = parser.parse_args()
+
+    db = CalibrationDB()
+    repo = CalibrationRepository(db)
+
+    if args.generate:
+        generator = CalibrationSpotGenerator(seed=args.seed)
+        spot = generator.generate_spot(
+            villain_type=args.villain_type,
+            street=args.street,
+            node=args.node,
+            scenario_id=args.scenario_id,
+        )
+    elif args.spot_id:
+        spot = repo.get_spot(args.spot_id)
+        if spot is None:
+            raise SystemExit(f"Unknown spot_id: {args.spot_id}")
+    else:
+        spot = _load_latest_spot(repo, db)
+
+    features = flatten_predictors_for_model(derive_predictors(spot))
+    result = predict_for_spot_v3(spot, features, rng=None, use_temperature=False)
+
+    print("=" * 72)
+    print("V3 Predict Spot")
+    print("=" * 72)
+    print(format_spot_for_cli(spot))
+    print("Predictors (selected):")
+    for key in _selected_feature_keys_for_node(str(spot.node)):
+        print(f"  {key}: {features.get(key)}")
+
+    print("Action probabilities:")
+    if spot.node == "open_action":
+        print(f"  raw p_x: {_fmt(result['p_x'])}")
+        print(f"  raw p_b: {_fmt(result['p_b'])}")
+    else:
+        print(f"  raw p_f: {_fmt(result['p_f'])}")
+        print(f"  raw p_c: {_fmt(result['p_c'])}")
+        print(f"  raw p_r: {_fmt(result['p_r'])}")
+    if result.get("status") == "unavailable":
+        print(f"  unavailable_reason: {result.get('unavailable_reason')}")
+    print(f"  sampled_action: {result['pred_action']}")
+    print(f"  selection_mode: {result['selection_mode']}")
+    print(f"  selection_action_probs: {result['selection_action_probs']}")
+    if result.get("pred_open_bet_size_pct_pot") is not None:
+        print(f"  pred_open_bet_size_pct_pot: {_fmt(result['pred_open_bet_size_pct_pot'])}")
+        print(f"  pred_open_bet_size_raw: {_fmt(result['pred_open_bet_size_raw'])}")
+    if result.get("pred_raise_multiple_vs_facing") is not None:
+        print(f"  pred_raise_multiple_vs_facing: {_fmt(result['pred_raise_multiple_vs_facing'])}")
+        print(f"  pred_raise_to_raw: {_fmt(result['pred_raise_to_raw'])}")
+    if result.get("pred_reraise_multiple_vs_facing") is not None:
+        print(f"  pred_reraise_multiple_vs_facing: {_fmt(result['pred_reraise_multiple_vs_facing'])}")
+        print(f"  pred_raise_to_raw: {_fmt(result['pred_raise_to_raw'])}")
+
+
+if __name__ == "__main__":
+    main()

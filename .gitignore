@@ -1,0 +1,50 @@
+# Local environments
+.venv/
+venv/
+env/
+
+# Python cache / build noise
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+
+# CatBoost local training logs
+catboost_info/
+
+# Streamlit local state
+.streamlit/secrets.toml
+
+# Local calibration data and generated artifacts
+/data/
+data/*.db
+data/*.sqlite
+data/*.sqlite3
+data/*backup*.db
+data/backups/
+data/model_artifact_backups/
+data/trained_models*/
+data/trained_models_size*/
+data/model_eval_predictions*.csv
+data/v*_prior_predictions.csv
+data/size_v*_prior_predictions.csv
+data/size_model_eval*/
+data/benchmark_runs/
+data/benchmark_analysis/
+data/active_learning_runs/
+data/cycle_summaries/
+data/*.zip
+
+# Generated exports
+exports/*.csv
+exports/*.jsonl
+
+# Patch scratch files
+*.diff

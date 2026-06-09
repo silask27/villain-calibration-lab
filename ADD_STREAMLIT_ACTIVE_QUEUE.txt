@@ -1,0 +1,21 @@
+Add these files to your project:
+
+- Copy lab/active_queue.py into your project's lab/ folder
+- Replace your existing streamlit_labeler.py with the updated streamlit_labeler.py in this folder
+
+What changes:
+- Streamlit now supports two collection modes:
+  1. Active targeted queue
+  2. Random spot
+- Active targeted queue uses the same core uncertainty + coverage-gap logic as run_active_label_quiz.py
+- Queue generation happens inside Streamlit
+- Skipping and saving advance through the queue
+- Spots are only written to calibration.db when you save a label
+
+Recommended use:
+- Use Streamlit as your main training data collection UI
+- Use Active targeted queue for most cycle-driven collection
+- Keep run_active_label_quiz.py only as an optional fallback for quick CLI use or debugging
+
+Run:
+python3 -m streamlit run streamlit_labeler.py

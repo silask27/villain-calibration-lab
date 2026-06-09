@@ -1,0 +1,24 @@
+Files included
+- streamlit_labeler.py
+- lab/active_queue.py
+
+What changed
+1. Streamlit now defaults to Random spot instead of Active targeted queue.
+2. Active targeted queue no longer auto-builds on first page load.
+3. Default active candidate pool reduced from 150 to 100.
+4. Streamlit now shows a spinner while building the active queue.
+5. Active queue is cycle-aware:
+   - cycle_1 is intended to use Random spot for broad base coverage
+   - cycle_2+ can use Active targeted queue guided by the previous cycle summary
+6. Active queue now reads previous-cycle priority slices/spots from data/cycle_summaries/<previous_cycle>/ when available.
+7. Active queue now blends targeted selection with exploration so the queue stays diverse.
+8. Active queue coverage logic now uses distribution-label rows only.
+9. If no spot is loaded yet, the UI now shows a clear instruction panel instead of appearing blank.
+
+What to do
+- Replace your current project-root streamlit_labeler.py with the included streamlit_labeler.py
+- Replace your current lab/active_queue.py with the included lab/active_queue.py
+
+Recommended use
+- cycle_1: mostly Random spot
+- cycle_2+: mostly Active targeted queue, with exploration built into the queue itself

@@ -1,0 +1,164 @@
+Villain Calibration Lab - V3 Drop-In Add-On
+===========================================
+
+What this package is
+--------------------
+This is a SIDE-BY-SIDE V3 add-on for your existing project.
+It does NOT replace existing v1/v2 files.
+You add these files into the matching folders in your current project so you can:
+- keep existing v1/v2 training and inference intact
+- train v3 separately
+- test v3 separately
+- compare v3 outputs/artifacts against v1/v2
+
+Files included
+--------------
+Add these files into your existing project at these exact paths:
+
+lab/features_v3.py
+lab/trainer_v3.py
+lab/model_inference_v3.py
+
+scripts/train_models_v3.py
+scripts/evaluate_models_oof_v3.py
+scripts/analyze_model_eval_v3.py
+scripts/predict_spot_v3.py
+scripts/smoke_test_v3.py
+
+Nothing in this package is meant to overwrite existing files.
+
+How to install into your current project
+----------------------------------------
+1) Unzip this package.
+2) Copy the included "lab" files into your existing project folder's "lab/" directory.
+3) Copy the included "scripts" files into your existing project folder's "scripts/" directory.
+4) Do NOT delete or replace any current v1/v2 files.
+
+Expected result after copying:
+- your existing files remain unchanged
+- your project now also contains the new *_v3.py files
+
+What v3 does
+------------
+V3 is a separate action-model state built around your distribution labels.
+
+Key modeling decisions:
+- Action models use distribution-label rows only.
+- Core action approach = weighted soft-label binary CatBoost classifiers.
+- Final action is NOT argmax-only.
+- For obvious spots (max raw action prob >= 0.88), v3 takes the top action deterministically.
+- For mixed spots, v3 samples using mild villain-aware temperature at action-selection time.
+- Raw predicted probabilities are preserved separately from selection probabilities.
+- Size models are kept separate under trained_models_v3 and remain close to the existing approach.
+
+Why weighted soft-label binary classifiers were chosen
+------------------------------------------------------
+This was selected as the best middle ground for your end goal because:
+- it trains directly from your manual distribution labels
+- it produces valid probabilities cleanly in CatBoost
+- it preserves villain-specific patterning from your labels
+- randomness happens at action selection time, not because the model collapses to argmax
+- it supports mixed-strategy behavior without making villains feel noisy for no reason
+
+In other words:
+- the model learns from your manual distribution source of truth
+- the website still gets some human variance
+- villain identity remains readable and useful for training
+
+V3 output/artifact locations
+----------------------------
+V3 writes to separate outputs so it can coexist with v1/v2:
+
+Action/size model artifacts:
+- data/trained_models_v3/
+
+Training summary:
+- data/trained_models_v3/training_summary_v3.json
+
+OOF evaluation CSV:
+- data/model_eval_predictions_v3.csv
+
+Initial setup commands
+----------------------
+Run these from your project root after copying the files in.
+
+1) Sanity check imports / generation
+python3 scripts/smoke_test_v3.py
+
+2) Train the v3 models
+python3 -u scripts/train_models_v3.py
+
+3) Quick prediction sanity test on a generated spot
+python3 scripts/predict_spot_v3.py --generate
+
+4) Honest OOF evaluation
+python3 scripts/evaluate_models_oof_v3.py
+
+5) Analyze the OOF results
+python3 scripts/analyze_model_eval_v3.py
+
+Useful prediction commands
+--------------------------
+Generate a random spot:
+python3 scripts/predict_spot_v3.py --generate
+
+Generate a filtered spot:
+python3 scripts/predict_spot_v3.py --generate --villain-type Steve --street flop --node facing_bet
+
+Load the latest stored spot:
+python3 scripts/predict_spot_v3.py
+
+Load a specific spot:
+python3 scripts/predict_spot_v3.py --spot-id YOUR_SPOT_ID
+
+Important implementation notes
+------------------------------
+1) V3 derives its own predictor set on the fly from raw stored spots.
+   It does NOT require overwriting predictors_json in the DB.
+   This is intentional so v1/v2 state stays intact.
+
+2) V3 uses these main predictor foundations:
+- villain_type
+- hand_subgroup
+- hand_equity
+- previous_action_summary
+- opponent_perceived_strength
+- scenario_id
+
+with villain interaction features added on top.
+
+3) V3 temperature is only used for action selection in mixed spots.
+   It is not applied to obvious/high-confidence spots.
+
+4) Current mild villain-aware temperatures:
+- Mike  0.82
+- Tom   0.86
+- Alex  0.90
+- Dave  0.94
+- Blake 0.98
+- Erik  1.02
+- Steve 1.06
+
+Lower temperature = slightly more predictable.
+Higher temperature = slightly more mixed.
+
+5) Deterministic override threshold:
+- 0.88
+
+This means if a raw predicted action probability is already very dominant,
+v3 will just take that action directly.
+
+Recommended comparison workflow
+-------------------------------
+After training v3, compare these across versions:
+- artifact summaries in each trained_models directory
+- spot-level prediction behavior via predict_spot scripts
+- OOF evaluation outputs
+- villain-by-villain slices
+- node-by-node behavior
+
+If you want to tune v3 later, the first things to revisit are:
+- deterministic override threshold
+- villain-specific temperatures
+- opponent_perceived_strength feature logic
+- feature interaction set
